@@ -106,6 +106,9 @@ function CanvasEditor({ onBack }) {
   const [quantity, setQuantity] = useState(1);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [fullPreviewSrc, setFullPreviewSrc] = useState(null);
+  const [fullPreviewIndex, setFullPreviewIndex] = useState(null);
+  const [isFullPreviewLoading, setIsFullPreviewLoading] = useState(false);
 
   const activeItems = pages[activePageIndex] ?? [];
 
@@ -726,6 +729,44 @@ function CanvasEditor({ onBack }) {
                         </div>
                       ))}
                     </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const bounds = getCanvasBounds();
+                          if (!bounds) return;
+                          try {
+                            setIsFullPreviewLoading(true);
+                            const sheetCanvas = await renderSheetToA4(pageItems, bounds.width, bounds.height);
+                            setFullPreviewSrc(sheetCanvas.toDataURL('image/png'));
+                            setFullPreviewIndex(pageIndex);
+                          } finally {
+                            setIsFullPreviewLoading(false);
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                      >
+                        {isFullPreviewLoading && fullPreviewIndex === pageIndex ? 'Rendering...' : 'Open full A4 preview'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const bounds = getCanvasBounds();
+                          if (!bounds) return;
+                          const sheetCanvas = await renderSheetToA4(pageItems, bounds.width, bounds.height);
+                          const url = sheetCanvas.toDataURL('image/png');
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `sheet-${pageIndex + 1}.png`;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                        }}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+                      >
+                        Download PNG
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -746,6 +787,40 @@ function CanvasEditor({ onBack }) {
                 >
                   {isExporting ? 'Preparing PDF...' : 'Download A4 PDF'}
                 </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {fullPreviewSrc ? (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4">
+            <div className="max-h-[94vh] w-full max-w-[960px] overflow-auto rounded-2xl bg-white p-4">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-lg font-semibold">Full A4 Preview — Sheet {fullPreviewIndex + 1}</h3>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={fullPreviewSrc}
+                    download={`sheet-${fullPreviewIndex + 1}.png`}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
+                  >
+                    Download PNG
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setFullPreviewSrc(null)}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center">
+                <img
+                  src={fullPreviewSrc}
+                  alt={`Sheet ${fullPreviewIndex + 1} full preview`}
+                  style={{ width: 'auto', maxWidth: '100%', height: 'auto', maxHeight: '80vh' }}
+                />
               </div>
             </div>
           </div>
